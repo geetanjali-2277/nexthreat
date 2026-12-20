@@ -69,6 +69,8 @@ class Scan(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error_message: Mapped[str | None] = mapped_column(Text)
+    hosts_found: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    new_devices: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     results: Mapped[list["ScanResult"]] = relationship(
@@ -94,6 +96,10 @@ class ScanResult(Base):
 
     scan: Mapped["Scan"] = relationship(back_populates="results")
     device: Mapped["Device"] = relationship(back_populates="scan_results")
+
+    @property
+    def ip_address(self) -> str:
+        return self.device.ip_address
 
 
 class NetworkEvent(Base):
