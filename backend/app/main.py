@@ -6,6 +6,7 @@ from sqlalchemy import update
 
 from app import models  # noqa: F401  (registers the tables)
 from app.api import devices, network as networks, scan as scans
+from app.api import alerts, devices, ingest, network as networks, scan as scans
 from app.config import settings
 from app.database import SessionLocal, engine, init_db
 from app.models import Scan, utcnow
@@ -51,3 +52,5 @@ def health():
 app.include_router(scans.router)
 app.include_router(devices.router)
 app.include_router(networks.router)
+app.include_router(alerts.router)
+app.include_router(ingest.router)

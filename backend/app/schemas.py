@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+from typing import Literal
 import ipaddress
 from datetime import datetime
 
@@ -109,4 +111,64 @@ class DeviceDetail(DeviceOut):
 
 class DevicePage(BaseModel):
     items: list[DeviceOut]
+    total: int
+
+
+class EventIn(BaseModel):
+    source: str = Field(default="suricata", max_length=32)
+    event_type: Literal["alert", "flow"]
+    timestamp: datetime
+    src_ip: str | None = None
+    src_port: int | None = Field(default=None, ge=0, le=65535)
+    dst_ip: str | None = None
+    dst_port: int | None = Field(default=None, ge=0, le=65535)
+    protocol: str | None = Field(default=None, max_length=16)
+    signature: str | None = Field(default=None, max_length=255)
+    severity: Literal["info", "low", "medium", "high"] = "info"
+    raw_excerpt: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("src_ip", "dst_ip")
+    @classmethod
+    def valid_ip(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        try:
+            return str(ipaddress.ip_address(v))
+        except ValueError:
+            raise ValueError("not a valid IP address")
+
+    @field_validator("timestamp")
+    @classmethod
+    def to_utc(cls, v: datetime) -> datetime:
+        if v.tzinfo is None:
+            v = v.replace(tzinfo=timezone.utc)
+        return v.astimezone(timezone.utc)
+
+
+class EventBatch(BaseModel):
+    events: list[EventIn] = Field(min_length=1, max_length=1000)
+
+
+class IngestResult(BaseModel):
+    stored: int
+    alerts_created: int
+
+
+class AlertOut(OutBase):
+    id: int
+    device_id: int | None
+    alert_type: str
+    title: str
+    severity: str
+    status: str
+    src_ip: str | None
+    dst_ip: str | None
+    evidence: dict
+    hit_count: int
+    first_seen: datetime
+    last_seen: datetime
+
+
+class AlertPage(BaseModel):
+    items: list[AlertOut]
     total: int
