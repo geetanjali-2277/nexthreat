@@ -172,3 +172,6 @@ class AlertOut(OutBase):
 class AlertPage(BaseModel):
     items: list[AlertOut]
     total: int
+
+class AlertUpdate(BaseModel):
+    status: Literal["open", "acknowledged", "resolved"]

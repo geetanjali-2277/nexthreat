@@ -8,6 +8,7 @@ from app.database import SessionLocal
 from app.models import AuthorizedNetwork, Device, Scan, ScanResult
 from app.scanners.nmap_scanner import run_scan
 from app.scanners.parser import parse_nmap_xml
+from app.detection.engine import run_new_device_detection
 
 
 def get_allowed_cidrs(db: Session) -> list[str]:
@@ -36,6 +37,7 @@ def run_scan_job(scan_id: int) -> None:
                 timeout=settings.scan_timeout_seconds,
             )
             hosts = parse_nmap_xml(xml_output)
+            known = [(d.ip_address, d.mac_address) for d in db.scalars(select(Device))]
             now = datetime.now(timezone.utc)
             new_devices = 0
 
@@ -75,6 +77,7 @@ def run_scan_job(scan_id: int) -> None:
                         )
                     )
 
+            run_new_device_detection(db, hosts, known)
             scan.hosts_found = len(hosts)
             scan.new_devices = new_devices
             scan.status = "completed"

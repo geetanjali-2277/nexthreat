@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     port_scan_threshold: int = 15
     alert_dedup_window_minutes: int = 10
     scan_timeout_seconds: int = 300
+    scanner_ip: str | None = None   # IP of the machine that runs YOUR scans; its traffic never raises alerts
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",

@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.detection.engine import run_port_scan_detection
 from app.models import Alert, Device, NetworkEvent
 from app.schemas import EventIn
 
@@ -29,6 +30,8 @@ def store_events(db: Session, events: list[EventIn]) -> tuple[int, int]:
             raw_excerpt=e.raw_excerpt))
         if e.event_type != "alert":
             continue
+        if e.src_ip and e.src_ip == settings.scanner_ip:
+            continue     # your own scanner: stored as an event, never an alert
 
         title = (e.signature or "Suricata alert")[:160]
         existing = db.scalar(select(Alert).where(
@@ -47,5 +50,7 @@ def store_events(db: Session, events: list[EventIn]) -> tuple[int, int]:
                 first_seen=e.timestamp, last_seen=e.timestamp))
             db.flush()   # your session has autoflush off; flush so the next event can find this alert
             alerts_created += 1
+    db.flush()    # the detector reads these events back from the database
+    alerts_created += run_port_scan_detection(db, events)
     db.commit()
     return len(events), alerts_created
