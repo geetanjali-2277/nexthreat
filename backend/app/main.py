@@ -5,16 +5,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import update
 
 from app import models  # noqa: F401  (registers the tables)
-from app.api import devices, network as networks, scan as scans
-from app.api import alerts, devices, ingest, network as networks, scan as scans
+from app.api import alerts, auth, dashboard, devices, ingest, network, scan, users
 from app.config import settings
-from app.database import SessionLocal, engine, init_db
+from app.database import Base, SessionLocal, engine
 from app.models import Scan, utcnow
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db()
+    Base.metadata.create_all(engine)
     # A scan left "running" by a crash would block new scans forever
     with SessionLocal() as db:
         db.execute(update(Scan).where(Scan.status.in_(["queued", "running"])).values(
@@ -49,8 +48,11 @@ def health():
     return {"status": "ok"}
 
 
-app.include_router(scans.router)
+app.include_router(auth.router)
+app.include_router(users.router)
+app.include_router(dashboard.router)
+app.include_router(scan.router)
 app.include_router(devices.router)
-app.include_router(networks.router)
+app.include_router(network.router)
 app.include_router(alerts.router)
 app.include_router(ingest.router)

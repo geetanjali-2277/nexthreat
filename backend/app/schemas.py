@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from typing import Literal
 import ipaddress
+import re
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -175,3 +176,50 @@ class AlertPage(BaseModel):
 
 class AlertUpdate(BaseModel):
     status: Literal["open", "acknowledged", "resolved"]
+
+# ---------- Dec 24: users, login, dashboard ----------
+class UserCreate(BaseModel):
+    username: str
+    password: str = Field(min_length=12, max_length=128)
+    role: Literal["admin", "viewer"] = "viewer"
+
+    @field_validator("username")
+    @classmethod
+    def clean_username(cls, v: str) -> str:
+        v = v.strip().lower()
+        if not re.fullmatch(r"[a-z0-9_.-]{3,64}", v):
+            raise ValueError("username must be 3 to 64 characters: letters, digits, dot, dash, underscore")
+        return v
+
+
+class UserUpdate(BaseModel):
+    role: Literal["admin", "viewer"] | None = None
+    is_active: bool | None = None
+
+
+class UserOut(OutBase):
+    id: int
+    username: str
+    role: str
+    is_active: bool
+    created_at: datetime
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int          # seconds
+
+
+class DayCount(BaseModel):
+    date: str
+    count: int
+
+
+class DashboardSummary(BaseModel):
+    devices_total: int
+    scans_total: int
+    open_alerts_total: int
+    open_alerts_by_severity: dict[str, int]
+    alerts_per_day: list[DayCount]
+    recent_scans: list[ScanOut]

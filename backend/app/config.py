@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     port_scan_threshold: int = 15
     alert_dedup_window_minutes: int = 10
     scan_timeout_seconds: int = 300
+    admin_username: str = "admin"            # only read by seed.py
+    admin_password: str | None = None        # only read by seed.py; delete it from .env afterwards
     scanner_ip: str | None = None   # IP of the machine that runs YOUR scans; its traffic never raises alerts
 
     model_config = SettingsConfigDict(

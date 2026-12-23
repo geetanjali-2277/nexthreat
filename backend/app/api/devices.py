@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Device, ScanResult
 from app.schemas import DeviceDetail, DeviceOut, DevicePage
+from app.security.deps import get_current_user
 
-router = APIRouter(prefix="/api/v1/devices", tags=["devices"])
+router = APIRouter(prefix="/api/v1/devices", tags=["devices"], dependencies=[Depends(get_current_user)])
 
 
 @router.get("", response_model=DevicePage)

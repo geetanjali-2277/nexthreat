@@ -5,13 +5,15 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Alert
+from app.models import Alert, User
 from app.schemas import AlertOut, AlertPage, AlertUpdate
+from app.security.deps import get_current_user, require_role
+from app.services.audit import write_audit
 
-router = APIRouter(prefix="/api/v1/alerts", tags=["alerts"])
+# Any logged-in user can read alerts; only an admin can change their status
+router = APIRouter(prefix="/api/v1/alerts", tags=["alerts"], dependencies=[Depends(get_current_user)])
 
 
-# Dec 24: add login. Any logged-in user may read; PATCH needs the analyst or admin role.
 @router.get("", response_model=AlertPage)
 def list_alerts(
     severity: Literal["info", "low", "medium", "high", "critical"] | None = None,
@@ -43,10 +45,13 @@ def get_alert(alert_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/{alert_id}", response_model=AlertOut)
-def update_alert(alert_id: int, body: AlertUpdate, db: Session = Depends(get_db)):
+def update_alert(alert_id: int, body: AlertUpdate, db: Session = Depends(get_db),
+                 admin: User = Depends(require_role("admin"))):
     alert = db.get(Alert, alert_id)
     if alert is None:
         raise HTTPException(404, "Alert not found")
+    old = alert.status
     alert.status = body.status
     db.commit()
+    write_audit(db, admin, "alert_status_changed", "alert", alert.id, {"from": old, "to": body.status})
     return alert

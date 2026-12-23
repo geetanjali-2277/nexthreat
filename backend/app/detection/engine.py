@@ -40,7 +40,6 @@ def _save_alert(db: Session, *, alert_type: str, title: str, severity: str, src_
         Alert.src_ip == src_ip, Alert.dst_ip == dst_ip,
         Alert.status == "open", Alert.last_seen >= first_seen - window))
     if existing:
-        # Seeing the same scan again changes nothing, unless it now covers more ports
         if evidence.get("distinct_ports", 0) > (existing.evidence or {}).get("distinct_ports", 0):
             existing.evidence = evidence
             existing.severity = severity
