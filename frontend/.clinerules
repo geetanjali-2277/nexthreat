@@ -1,0 +1,55 @@
+You are building the frontend of NexThreat, a network security dashboard for a home lab.
+Work only inside frontend/. Never edit backend/, docs/openapi.json, or any .env file, and never read .env files.
+
+SOURCE OF TRUTH
+- docs/openapi.json is frozen and is the only source of truth for endpoints, field names and enum values. Use the exact paths in it (they start with /api/v1/).
+- Never invent endpoints or fields. If something you need is not in the contract, stop and list what is missing instead of guessing.
+
+STACK (already approved, do not ask)
+React + TypeScript + Vite, Tailwind CSS v4 (@tailwindcss/vite plugin, no tailwind.config.js, no postcss), react-router-dom, recharts, lucide-react, clsx.
+Ask before adding anything else. No UI kits, no external fonts, CDN scripts, analytics or other third-party requests. Use the system font stack. No `any`.
+
+FILES (follow this layout exactly)
+src/main.tsx, App.tsx, api.ts, types.ts, auth.tsx, pages/ (Login, Overview, Devices, Scans, Alerts, Settings), components/ (Layout, StatCard, DataTable, SeverityBadge, AlertDetailPanel, plus small shared ones like Skeleton, EmptyState, ErrorState, Toast).
+Create or overwrite complete files. No placeholders, no "...rest unchanged", no TODOs.
+
+API AND AUTH
+1. Every request lives in src/api.ts with typed request and response interfaces. Base URL comes from import.meta.env.VITE_API_URL (no trailing slash). Provide frontend/.env.example.
+2. POST /api/v1/auth/login takes form-encoded fields (username, password; application/x-www-form-urlencoded), NOT JSON, and returns access_token. Then call GET /api/v1/auth/me to get the role.
+3. Store the token in sessionStorage under one key, only inside auth.tsx/api.ts. Never log it or put it in a URL.
+4. Send Authorization: Bearer <token> on every request except login.
+5. Error handling in one place in api.ts:
+   - 401: clear the token and go to /login
+   - 403: show "You do not have permission"
+   - 409 on starting a scan: show "A scan is already running"
+   - 429: show "Too many attempts, please wait and try again"
+   - 400/422: show the server's detail message as plain text
+   - network failure: show "Cannot reach the server"
+6. Hide admin-only UI for viewers and guard the Settings route, but assume the server is the real enforcement.
+
+SECURITY
+- Render everything that came from the network (hostnames, alert titles and signatures, service banners, evidence) as plain text. Never use dangerouslySetInnerHTML or innerHTML. Show alert evidence with JSON.stringify inside <pre>.
+- No secrets in code. No console.log of tokens or response bodies.
+
+BEHAVIOR
+- Every page has loading (skeleton), empty and error states, with a Retry button on errors.
+- Timestamps from the API may have no timezone. Treat a string without Z or an offset as UTC, then display in the browser's local time (for example "23 Dec 2026, 14:05" plus a relative "5 min ago"). Put this in one helper.
+- Starting a scan: validate the form, POST, then poll GET /api/v1/scans/{id} every 3 seconds until the status is finished or failed (use the exact values from the contract). Stop polling when the page unmounts. If a scan failed, show its error_message as plain text.
+- Tables: sortable columns, text search, and filters (alerts: severity and status). Use server-side filters and pagination if the contract has them; otherwise filter in the browser.
+- Alerts: change status through PATCH (admin only), updating the row without a full reload.
+- Settings (admin only): authorized networks (list, add, delete with a confirm dialog) and users (list, create, change role, deactivate). Admins cannot demote or deactivate themselves; show the server's message if refused.
+- Overview uses GET /api/v1/dashboard/summary: stat cards, an alerts-per-day chart, recent alerts, and last scans.
+
+DESIGN (this must look like a polished professional SOC product, not a template)
+- Dark theme. Page background slate-950, cards slate-900 with a 1px slate-800 border and rounded-xl, subtle hover states, one accent color (indigo or cyan) used sparingly for primary buttons and active nav.
+- Severity colors, always with a text label (never color alone): critical = red, high = orange, medium = amber, low = sky. Use the same colors in charts and badges.
+- Layout: fixed left sidebar (logo/name, Overview, Devices, Scans, Alerts, Settings only for admins) and a top bar with username, a role badge and Logout. Content max width about 1280px, consistent 24px spacing, responsive down to tablet width.
+- Typography: system font stack; monospace for IPs, MACs and ports; tabular numbers for counts; clear hierarchy (page title, section title, muted helper text).
+- Details that matter: sticky table headers, row hover, skeleton loaders that match the final layout, helpful empty-state text with an icon, short toast messages after actions, visible keyboard focus rings, buttons disabled while submitting.
+- Login page: centered card on a dark background, no marketing text, inline error under the form.
+
+WORKFLOW (one stage per task, stop after each)
+Stage 0 (Plan mode): read docs/openapi.json and reply with a table of endpoint -> page/component, plus the file list. Write no code until I approve.
+Stage 1: scaffold the Vite project, Tailwind, router, api.ts, types.ts, auth.tsx, protected route, Layout, Login.
+Stage 2: Overview.  Stage 3: Devices and Scans.  Stage 4: Alerts and Settings.
+After each stage run `npx tsc --noEmit` and `npm run build`, fix every error, then summarize in five lines or fewer. Do not re-read files you did not change, and keep replies short.
